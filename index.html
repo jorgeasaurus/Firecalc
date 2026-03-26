@@ -1,0 +1,948 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Firecalc — FIRE Retirement Calculator</title>
+  <meta name="description" content="Calculate your path to Financial Independence and early retirement. Free, private, no tracking.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔥</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Azeret+Mono:wght@400;500&family=Manrope:wght@400;500;600;700&family=Syne:wght@700;800&display=swap" rel="stylesheet">
+  <style>
+    /* === Reset === */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    /* === Variables === */
+    :root {
+      --bg: #0a0908;
+      --surface: #13120f;
+      --surface-2: #1c1b17;
+      --surface-3: #24231e;
+      --border: #2e2d27;
+      --border-light: #3e3d36;
+      --text: #e4ddd0;
+      --text-dim: #918a7e;
+      --text-muted: #4e4a44;
+      --accent: #c8956c;
+      --accent-bright: #e8b070;
+      --accent-hot: #f0c848;
+      --danger: #cf6054;
+      --font-display: 'Syne', sans-serif;
+      --font-body: 'Manrope', sans-serif;
+      --font-mono: 'Azeret Mono', monospace;
+      --radius: 8px;
+      --radius-lg: 12px;
+    }
+
+    /* === Base === */
+    html { height: 100%; }
+    body {
+      font-family: var(--font-body);
+      font-size: 14px;
+      color: var(--text);
+      background: var(--bg);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      min-height: 100%;
+    }
+
+    /* === Noise Overlay === */
+    .noise {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 9999;
+      opacity: 0.018;
+      background: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    }
+
+    /* === Layout === */
+    .app {
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      grid-template-rows: 1fr auto;
+      height: 100vh;
+      height: 100dvh;
+    }
+
+    /* === Sidebar Panel === */
+    .panel {
+      grid-row: 1 / 3;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      padding: 36px 28px 24px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 36px;
+      scrollbar-width: thin;
+      scrollbar-color: var(--border) transparent;
+    }
+    .panel::-webkit-scrollbar { width: 6px; }
+    .panel::-webkit-scrollbar-track { background: transparent; }
+    .panel::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+    /* === Brand === */
+    .brand h1 {
+      font-family: var(--font-display);
+      font-size: 28px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--text);
+      line-height: 1;
+    }
+    .brand p {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 6px;
+      font-weight: 500;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+    .brand::after {
+      content: '';
+      display: block;
+      width: 48px;
+      height: 2px;
+      background: linear-gradient(to right, var(--accent), transparent);
+      margin-top: 20px;
+    }
+
+    /* === Panel Sections === */
+    .panel-section h2 {
+      font-family: var(--font-body);
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--text-muted);
+      margin-bottom: 18px;
+    }
+    .panel-section .fields { display: flex; flex-direction: column; gap: 14px; }
+
+    /* === Fields === */
+    .field label {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-dim);
+      margin-bottom: 5px;
+    }
+    .input-box {
+      display: flex;
+      align-items: center;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 0 12px;
+      height: 40px;
+      transition: border-color 0.2s;
+    }
+    .input-box:focus-within { border-color: var(--accent); }
+    .input-box .prefix,
+    .input-box .suffix {
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      font-size: 13px;
+      user-select: none;
+      flex-shrink: 0;
+    }
+    .input-box .prefix { margin-right: 4px; }
+    .input-box .suffix { margin-left: 4px; }
+    .input-box input {
+      flex: 1;
+      width: 100%;
+      background: none;
+      border: none;
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-size: 14px;
+      font-weight: 400;
+      outline: none;
+    }
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] { -moz-appearance: textfield; }
+
+    /* === Range Sliders === */
+    .range-field .range-value {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      color: var(--accent-bright);
+      font-weight: 500;
+    }
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 4px;
+      border-radius: 2px;
+      outline: none;
+      cursor: pointer;
+      background: var(--border);
+      margin-top: 2px;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 3px solid var(--bg);
+      cursor: pointer;
+      box-shadow: 0 0 0 1px var(--accent);
+      transition: transform 0.15s, box-shadow 0.15s;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+      box-shadow: 0 0 0 2px var(--accent), 0 2px 12px rgba(200, 149, 108, 0.4);
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 3px solid var(--bg);
+      cursor: pointer;
+    }
+    input[type="range"]::-moz-range-progress {
+      background: var(--accent);
+      height: 4px;
+      border-radius: 2px;
+    }
+
+    /* === Dashboard === */
+    .dashboard {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      padding: 28px 32px;
+      overflow: hidden;
+      min-width: 0;
+    }
+
+    /* === Metrics === */
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+    }
+    .metric {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      animation: fadeUp 0.5s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    }
+    .metric:nth-child(1) { animation-delay: 0.05s; }
+    .metric:nth-child(2) { animation-delay: 0.1s; }
+    .metric:nth-child(3) { animation-delay: 0.15s; }
+    .metric:nth-child(4) { animation-delay: 0.2s; }
+    .metric-label {
+      display: block;
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+    .metric-value {
+      display: block;
+      font-family: var(--font-mono);
+      font-size: 22px;
+      font-weight: 500;
+      color: var(--text);
+      line-height: 1.2;
+      transition: color 0.2s;
+    }
+    .metric-value.highlight { color: var(--accent-hot); }
+    .metric-value.negative { color: var(--danger); }
+    .metric-value.unreachable { color: var(--text-muted); font-size: 16px; }
+    .metric.accent .metric-value { color: var(--accent-bright); }
+
+    .savings-bar {
+      height: 3px;
+      background: var(--border);
+      border-radius: 2px;
+      margin-top: 10px;
+      overflow: hidden;
+    }
+    .savings-bar-fill {
+      height: 100%;
+      background: linear-gradient(to right, var(--accent), var(--accent-bright));
+      border-radius: 2px;
+      transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* === Chart === */
+    .chart-wrap {
+      flex: 1;
+      position: relative;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      min-height: 280px;
+      animation: fadeIn 0.6s ease 0.2s backwards;
+    }
+    .chart-wrap::after {
+      content: '';
+      position: absolute;
+      top: 45%;
+      left: 50%;
+      width: 70%;
+      height: 50%;
+      transform: translate(-50%, -50%);
+      background: radial-gradient(ellipse, rgba(200, 149, 108, 0.05), transparent 70%);
+      pointer-events: none;
+    }
+    .chart-wrap canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      position: relative;
+      z-index: 1;
+    }
+
+    /* === Footer === */
+    .footer {
+      padding: 10px 32px;
+      font-size: 11px;
+      color: var(--text-muted);
+      text-align: right;
+    }
+
+    /* === Animations === */
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    /* === Responsive === */
+    @media (max-width: 1100px) {
+      .metrics { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    @media (max-width: 1023px) {
+      .app {
+        display: flex;
+        flex-direction: column;
+        height: auto;
+        min-height: 100dvh;
+      }
+      .panel {
+        order: 3;
+        border-right: none;
+        border-top: 1px solid var(--border);
+        padding: 28px 20px;
+        gap: 28px;
+      }
+      .dashboard {
+        order: 2;
+        padding: 20px 20px;
+      }
+      .metrics { grid-template-columns: repeat(4, 1fr); }
+      .chart-wrap { min-height: 320px; }
+      .footer { order: 4; text-align: center; padding: 16px 20px; }
+    }
+
+    @media (max-width: 640px) {
+      .metrics { grid-template-columns: repeat(2, 1fr); }
+      .metric-value { font-size: 18px; }
+      .brand h1 { font-size: 22px; }
+      .panel { padding: 20px 16px; }
+      .dashboard { padding: 16px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="noise"></div>
+  <div class="app">
+
+    <aside class="panel">
+      <div class="brand">
+        <h1>FIRECALC</h1>
+        <p>Financial Independence Calculator</p>
+      </div>
+
+      <div class="panel-section">
+        <h2>Your Profile</h2>
+        <div class="fields">
+          <div class="field">
+            <label for="age">Current Age</label>
+            <div class="input-box">
+              <input type="number" id="age" value="30" min="18" max="90" step="1">
+              <span class="suffix">yrs</span>
+            </div>
+          </div>
+          <div class="field">
+            <label for="income">Annual Income</label>
+            <div class="input-box">
+              <span class="prefix">$</span>
+              <input type="number" id="income" value="85000" min="0" step="1000">
+            </div>
+          </div>
+          <div class="field">
+            <label for="expenses">Annual Expenses</label>
+            <div class="input-box">
+              <span class="prefix">$</span>
+              <input type="number" id="expenses" value="45000" min="0" step="1000">
+            </div>
+          </div>
+          <div class="field">
+            <label for="portfolio">Current Portfolio</label>
+            <div class="input-box">
+              <span class="prefix">$</span>
+              <input type="number" id="portfolio" value="50000" min="0" step="1000">
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel-section">
+        <h2>Assumptions</h2>
+        <div class="fields">
+          <div class="field range-field">
+            <label>
+              Investment Return
+              <span class="range-value" id="returnVal">7.0%</span>
+            </label>
+            <input type="range" id="returnRate" min="1" max="15" step="0.5" value="7">
+          </div>
+          <div class="field range-field">
+            <label>
+              Inflation Rate
+              <span class="range-value" id="inflationVal">3.0%</span>
+            </label>
+            <input type="range" id="inflationRate" min="0" max="10" step="0.5" value="3">
+          </div>
+          <div class="field range-field">
+            <label>
+              Safe Withdrawal Rate
+              <span class="range-value" id="withdrawalVal">4.0%</span>
+            </label>
+            <input type="range" id="withdrawalRate" min="2" max="6" step="0.25" value="4">
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <div class="dashboard">
+      <div class="metrics">
+        <div class="metric">
+          <span class="metric-label">FIRE Number</span>
+          <span class="metric-value" id="fireNumber">—</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">FIRE Age</span>
+          <span class="metric-value" id="fireAge">—</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">Years to FIRE</span>
+          <span class="metric-value" id="yearsToFire">—</span>
+        </div>
+        <div class="metric accent">
+          <span class="metric-label">Savings Rate</span>
+          <span class="metric-value" id="savingsRate">—</span>
+          <div class="savings-bar">
+            <div class="savings-bar-fill" id="savingsBarFill"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="chart-wrap">
+        <canvas id="chart"></canvas>
+      </div>
+
+      <div class="footer">
+        For educational purposes only — not financial advice.
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const $ = id => document.getElementById(id);
+      const canvas = $('chart');
+      const ctx = canvas.getContext('2d');
+
+      // --- State ---
+      let results = {};
+      let hoverAge = null;
+
+      const COLORS = {
+        contribFill: 'rgba(200, 149, 108, 0.18)',
+        contribFillTop: 'rgba(200, 149, 108, 0.28)',
+        growthFill: 'rgba(232, 176, 112, 0.08)',
+        growthFillTop: 'rgba(232, 176, 112, 0.38)',
+        portfolioLine: '#c8956c',
+        fireLine: '#f0c848',
+        fireGlow: 'rgba(240, 200, 72, 0.25)',
+        grid: 'rgba(255, 255, 255, 0.035)',
+        axisText: '#4e4a44',
+        hoverLine: 'rgba(228, 221, 208, 0.12)',
+        tooltipBg: '#24231e',
+        tooltipBorder: '#3e3d36',
+        tooltipText: '#e4ddd0',
+        legendText: '#918a7e',
+      };
+
+      // --- Read Inputs ---
+      function readState() {
+        return {
+          age: Math.max(18, Math.min(90, parseInt($('age').value) || 30)),
+          income: Math.max(0, parseInt($('income').value) || 0),
+          expenses: Math.max(0, parseInt($('expenses').value) || 0),
+          portfolio: Math.max(0, parseInt($('portfolio').value) || 0),
+          returnRate: parseFloat($('returnRate').value) || 7,
+          inflationRate: parseFloat($('inflationRate').value) || 3,
+          withdrawalRate: parseFloat($('withdrawalRate').value) || 4,
+        };
+      }
+
+      // --- Calculator ---
+      function calculate(s) {
+        const annualSavings = s.income - s.expenses;
+        const savingsRate = s.income > 0 ? (annualSavings / s.income) * 100 : 0;
+        const realReturn = (1 + s.returnRate / 100) / (1 + s.inflationRate / 100) - 1;
+        const fireNumber = s.withdrawalRate > 0 ? s.expenses / (s.withdrawalRate / 100) : Infinity;
+
+        const projection = [];
+        let current = s.portfolio;
+        let fireAge = null;
+        let totalContributions = s.portfolio;
+        const endAge = Math.min(100, Math.max(80, s.age + 55));
+
+        for (let yr = 0; yr <= endAge - s.age; yr++) {
+          const thisAge = s.age + yr;
+          if (current >= fireNumber && fireAge === null) fireAge = thisAge;
+
+          projection.push({
+            age: thisAge,
+            portfolio: current,
+            contributions: totalContributions,
+            growth: Math.max(current - totalContributions, 0),
+          });
+
+          current = current * (1 + realReturn) + annualSavings;
+          totalContributions += annualSavings;
+
+          if (current > 1e15) current = 1e15;
+          if (totalContributions > 1e15) totalContributions = 1e15;
+        }
+
+        return {
+          fireNumber,
+          fireAge,
+          yearsToFire: fireAge !== null ? fireAge - s.age : null,
+          savingsRate,
+          annualSavings,
+          projection,
+          realReturn,
+        };
+      }
+
+      // --- Formatting ---
+      function fmtShort(v) {
+        if (!isFinite(v)) return '∞';
+        const abs = Math.abs(v);
+        if (abs >= 1e9) return '$' + (v / 1e9).toFixed(1) + 'B';
+        if (abs >= 1e6) return '$' + (v / 1e6).toFixed(1) + 'M';
+        if (abs >= 1e3) return '$' + Math.round(v / 1e3).toLocaleString() + 'K';
+        return '$' + Math.round(v).toLocaleString();
+      }
+
+      function fmtFull(v) {
+        if (!isFinite(v)) return '∞';
+        return '$' + Math.round(v).toLocaleString();
+      }
+
+      // --- Update Metrics ---
+      function updateMetrics(s) {
+        const r = results;
+
+        $('fireNumber').textContent = fmtShort(r.fireNumber);
+        $('fireNumber').className = 'metric-value' + (!isFinite(r.fireNumber) ? ' unreachable' : '');
+
+        if (r.fireAge !== null && r.fireAge <= s.age) {
+          $('fireAge').textContent = 'Now';
+          $('fireAge').className = 'metric-value highlight';
+        } else if (r.fireAge !== null) {
+          $('fireAge').textContent = r.fireAge;
+          $('fireAge').className = 'metric-value';
+        } else {
+          $('fireAge').textContent = '—';
+          $('fireAge').className = 'metric-value unreachable';
+        }
+
+        if (r.yearsToFire !== null) {
+          $('yearsToFire').textContent = Math.max(0, r.yearsToFire);
+          $('yearsToFire').className = 'metric-value' + (r.yearsToFire <= 0 ? ' highlight' : '');
+        } else {
+          $('yearsToFire').textContent = '—';
+          $('yearsToFire').className = 'metric-value unreachable';
+        }
+
+        const rate = Math.round(r.savingsRate);
+        $('savingsRate').textContent = rate + '%';
+        $('savingsRate').className = 'metric-value' + (rate < 0 ? ' negative' : '');
+        $('savingsBarFill').style.width = Math.max(0, Math.min(100, rate)) + '%';
+      }
+
+      // --- Range Slider Fill ---
+      function updateSliderFill(el) {
+        const pct = ((el.value - el.min) / (el.max - el.min)) * 100;
+        el.style.background = `linear-gradient(to right, var(--accent) ${pct}%, var(--border) ${pct}%)`;
+      }
+
+      // --- Chart Rendering ---
+      function drawChart() {
+        const dpr = window.devicePixelRatio || 1;
+        const rect = canvas.getBoundingClientRect();
+        canvas.width = rect.width * dpr;
+        canvas.height = rect.height * dpr;
+        ctx.scale(dpr, dpr);
+
+        const w = rect.width;
+        const h = rect.height;
+        if (w === 0 || h === 0) return;
+
+        const pad = { top: 28, right: 28, bottom: 48, left: 76 };
+        const plotW = w - pad.left - pad.right;
+        const plotH = h - pad.top - pad.bottom;
+        if (plotW <= 0 || plotH <= 0) return;
+
+        const data = results.projection;
+        if (!data || data.length < 2) return;
+
+        const fireNumber = results.fireNumber;
+        const minAge = data[0].age;
+        const maxAge = data[data.length - 1].age;
+        const maxPortfolio = Math.max(...data.map(d => d.portfolio), 0);
+        const yMax = Math.max(maxPortfolio, isFinite(fireNumber) ? fireNumber : 0) * 1.18;
+        const yMin = Math.min(0, ...data.map(d => d.portfolio));
+        const yRange = (yMax - yMin) || 1;
+
+        const xS = age => pad.left + ((age - minAge) / (maxAge - minAge)) * plotW;
+        const yS = val => pad.top + plotH - ((val - yMin) / yRange) * plotH;
+
+        ctx.clearRect(0, 0, w, h);
+
+        // Horizontal grid + Y-axis labels
+        const gridSteps = 5;
+        ctx.font = '11px "Azeret Mono", monospace';
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        for (let i = 0; i <= gridSteps; i++) {
+          const val = yMin + (yRange / gridSteps) * (gridSteps - i);
+          const yPos = pad.top + (plotH / gridSteps) * i;
+
+          ctx.strokeStyle = COLORS.grid;
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(pad.left, yPos);
+          ctx.lineTo(pad.left + plotW, yPos);
+          ctx.stroke();
+
+          ctx.fillStyle = COLORS.axisText;
+          ctx.fillText(fmtShort(val), pad.left - 10, yPos);
+        }
+
+        // X-axis labels
+        let ageStep = Math.max(1, Math.ceil((maxAge - minAge) / 10 / 5) * 5);
+        if (ageStep < 5) ageStep = 5;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        for (let a = Math.ceil(minAge / ageStep) * ageStep; a <= maxAge; a += ageStep) {
+          ctx.fillStyle = COLORS.axisText;
+          ctx.fillText(a, xS(a), pad.top + plotH + 10);
+        }
+
+        // Contributions area (lower layer)
+        const contribGrad = ctx.createLinearGradient(0, yS(yMax), 0, yS(yMin));
+        contribGrad.addColorStop(0, COLORS.contribFillTop);
+        contribGrad.addColorStop(1, COLORS.contribFill);
+
+        ctx.beginPath();
+        ctx.moveTo(xS(data[0].age), yS(Math.max(0, yMin)));
+        for (const d of data) ctx.lineTo(xS(d.age), yS(Math.max(d.contributions, 0)));
+        ctx.lineTo(xS(data[data.length - 1].age), yS(Math.max(0, yMin)));
+        ctx.closePath();
+        ctx.fillStyle = contribGrad;
+        ctx.fill();
+
+        // Growth area (upper layer between contributions and portfolio)
+        const growthGrad = ctx.createLinearGradient(0, yS(yMax), 0, yS(yMin));
+        growthGrad.addColorStop(0, COLORS.growthFillTop);
+        growthGrad.addColorStop(1, COLORS.growthFill);
+
+        ctx.beginPath();
+        for (let i = 0; i < data.length; i++) {
+          const x = xS(data[i].age), y = yS(data[i].portfolio);
+          i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+        }
+        for (let i = data.length - 1; i >= 0; i--) {
+          ctx.lineTo(xS(data[i].age), yS(Math.max(data[i].contributions, 0)));
+        }
+        ctx.closePath();
+        ctx.fillStyle = growthGrad;
+        ctx.fill();
+
+        // Portfolio line
+        ctx.beginPath();
+        for (let i = 0; i < data.length; i++) {
+          const x = xS(data[i].age), y = yS(data[i].portfolio);
+          i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+        }
+        ctx.strokeStyle = COLORS.portfolioLine;
+        ctx.lineWidth = 2.5;
+        ctx.lineJoin = 'round';
+        ctx.stroke();
+
+        // FIRE number horizontal line
+        if (isFinite(fireNumber) && fireNumber > 0) {
+          const fy = yS(fireNumber);
+          ctx.beginPath();
+          ctx.setLineDash([6, 5]);
+          ctx.moveTo(pad.left, fy);
+          ctx.lineTo(pad.left + plotW, fy);
+          ctx.strokeStyle = COLORS.fireLine;
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          ctx.fillStyle = COLORS.fireLine;
+          ctx.font = '600 11px "Manrope", sans-serif';
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'bottom';
+          ctx.fillText('FIRE  ' + fmtShort(fireNumber), pad.left + 6, fy - 6);
+        }
+
+        // FIRE age intersection marker
+        if (results.fireAge !== null && isFinite(fireNumber)) {
+          const fx = xS(results.fireAge);
+          const fy = yS(fireNumber);
+
+          // Glow
+          const glow = ctx.createRadialGradient(fx, fy, 0, fx, fy, 24);
+          glow.addColorStop(0, COLORS.fireGlow);
+          glow.addColorStop(1, 'rgba(240, 200, 72, 0)');
+          ctx.beginPath();
+          ctx.arc(fx, fy, 24, 0, Math.PI * 2);
+          ctx.fillStyle = glow;
+          ctx.fill();
+
+          // Vertical line
+          ctx.beginPath();
+          ctx.setLineDash([4, 4]);
+          ctx.moveTo(fx, pad.top);
+          ctx.lineTo(fx, pad.top + plotH);
+          ctx.strokeStyle = 'rgba(240, 200, 72, 0.2)';
+          ctx.lineWidth = 1;
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          // Dot
+          ctx.beginPath();
+          ctx.arc(fx, fy, 5, 0, Math.PI * 2);
+          ctx.fillStyle = COLORS.fireLine;
+          ctx.fill();
+          ctx.strokeStyle = '#13120f';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
+
+        // Legend
+        const lgx = pad.left + plotW - 120;
+        const lgy = pad.top + 14;
+        ctx.font = '11px "Manrope", sans-serif';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+
+        ctx.fillStyle = 'rgba(200, 149, 108, 0.45)';
+        ctx.fillRect(lgx, lgy, 10, 10);
+        ctx.fillStyle = COLORS.legendText;
+        ctx.fillText('Contributions', lgx + 16, lgy + 5);
+
+        ctx.fillStyle = 'rgba(232, 176, 112, 0.45)';
+        ctx.fillRect(lgx, lgy + 20, 10, 10);
+        ctx.fillStyle = COLORS.legendText;
+        ctx.fillText('Growth', lgx + 16, lgy + 25);
+
+        // Hover tooltip
+        if (hoverAge !== null) {
+          const d = data.find(p => p.age === hoverAge);
+          if (d) {
+            const hx = xS(hoverAge);
+            const hy = yS(d.portfolio);
+
+            ctx.beginPath();
+            ctx.moveTo(hx, pad.top);
+            ctx.lineTo(hx, pad.top + plotH);
+            ctx.strokeStyle = COLORS.hoverLine;
+            ctx.lineWidth = 1;
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.arc(hx, hy, 4, 0, Math.PI * 2);
+            ctx.fillStyle = COLORS.portfolioLine;
+            ctx.fill();
+
+            // Tooltip box
+            const line1 = 'Age ' + hoverAge;
+            const line2 = fmtFull(d.portfolio);
+            ctx.font = '500 12px "Manrope", sans-serif';
+            const tw = Math.max(ctx.measureText(line1).width, ctx.measureText(line2).width) + 20;
+            const th = 44;
+            let tx = hx - tw / 2;
+            let ty = hy - th - 14;
+            tx = Math.max(pad.left, Math.min(tx, pad.left + plotW - tw));
+            ty = Math.max(pad.top, ty);
+
+            // Shadow
+            ctx.fillStyle = 'rgba(0,0,0,0.25)';
+            roundRect(ctx, tx + 2, ty + 2, tw, th, 6);
+            ctx.fill();
+
+            ctx.fillStyle = COLORS.tooltipBg;
+            ctx.strokeStyle = COLORS.tooltipBorder;
+            ctx.lineWidth = 1;
+            roundRect(ctx, tx, ty, tw, th, 6);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#918a7e';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'top';
+            ctx.fillText(line1, tx + tw / 2, ty + 7);
+            ctx.fillStyle = COLORS.tooltipText;
+            ctx.font = '600 13px "Azeret Mono", monospace';
+            ctx.fillText(line2, tx + tw / 2, ty + 24);
+          }
+        }
+      }
+
+      function roundRect(c, x, y, w, h, r) {
+        c.beginPath();
+        c.moveTo(x + r, y);
+        c.lineTo(x + w - r, y);
+        c.arcTo(x + w, y, x + w, y + r, r);
+        c.lineTo(x + w, y + h - r);
+        c.arcTo(x + w, y + h, x + w - r, y + h, r);
+        c.lineTo(x + r, y + h);
+        c.arcTo(x, y + h, x, y + h - r, r);
+        c.lineTo(x, y + r);
+        c.arcTo(x, y, x + r, y, r);
+        c.closePath();
+      }
+
+      // --- Chart Mouse Interaction ---
+      function chartHover(clientX) {
+        const rect = canvas.getBoundingClientRect();
+        const mx = clientX - rect.left;
+        const data = results.projection;
+        if (!data || data.length < 2) return;
+
+        const pad = { left: 76, right: 28 };
+        const plotW = rect.width - pad.left - pad.right;
+        const minAge = data[0].age;
+        const maxAge = data[data.length - 1].age;
+        const ageFloat = minAge + ((mx - pad.left) / plotW) * (maxAge - minAge);
+        const nearest = Math.round(ageFloat);
+
+        hoverAge = (nearest >= minAge && nearest <= maxAge) ? nearest : null;
+        drawChart();
+      }
+
+      canvas.addEventListener('mousemove', e => chartHover(e.clientX));
+      canvas.addEventListener('mouseleave', () => { hoverAge = null; drawChart(); });
+      canvas.addEventListener('touchmove', e => {
+        e.preventDefault();
+        chartHover(e.touches[0].clientX);
+      }, { passive: false });
+      canvas.addEventListener('touchend', () => { hoverAge = null; drawChart(); });
+
+      // --- Hash State ---
+      function saveHash(s) {
+        const p = new URLSearchParams({
+          a: s.age, i: s.income, e: s.expenses, p: s.portfolio,
+          r: s.returnRate, f: s.inflationRate, w: s.withdrawalRate,
+        });
+        history.replaceState(null, '', '#' + p.toString());
+      }
+
+      function loadHash() {
+        if (!location.hash || location.hash.length < 2) return null;
+        try {
+          const p = new URLSearchParams(location.hash.slice(1));
+          return {
+            age: parseInt(p.get('a')),
+            income: parseInt(p.get('i')),
+            expenses: parseInt(p.get('e')),
+            portfolio: parseInt(p.get('p')),
+            returnRate: parseFloat(p.get('r')),
+            inflationRate: parseFloat(p.get('f')),
+            withdrawalRate: parseFloat(p.get('w')),
+          };
+        } catch { return null; }
+      }
+
+      function applyState(s) {
+        if (!s) return;
+        if (s.age) $('age').value = s.age;
+        if (s.income != null) $('income').value = s.income;
+        if (s.expenses != null) $('expenses').value = s.expenses;
+        if (s.portfolio != null) $('portfolio').value = s.portfolio;
+        if (s.returnRate) $('returnRate').value = s.returnRate;
+        if (s.inflationRate != null) $('inflationRate').value = s.inflationRate;
+        if (s.withdrawalRate) $('withdrawalRate').value = s.withdrawalRate;
+      }
+
+      // --- Main Update ---
+      function update() {
+        const s = readState();
+        results = calculate(s);
+        updateMetrics(s);
+        drawChart();
+
+        $('returnVal').textContent = s.returnRate.toFixed(1) + '%';
+        $('inflationVal').textContent = s.inflationRate.toFixed(1) + '%';
+        $('withdrawalVal').textContent = s.withdrawalRate.toFixed(1) + '%';
+
+        updateSliderFill($('returnRate'));
+        updateSliderFill($('inflationRate'));
+        updateSliderFill($('withdrawalRate'));
+
+        saveHash(s);
+      }
+
+      // --- Event Binding ---
+      document.querySelectorAll('.panel input').forEach(el => {
+        el.addEventListener('input', update);
+      });
+
+      // Resize handling
+      const ro = new ResizeObserver(() => drawChart());
+      ro.observe(canvas.parentElement);
+
+      // --- Init ---
+      applyState(loadHash());
+      update();
+    })();
+  </script>
+</body>
+</html>
