@@ -286,6 +286,62 @@
       transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
+    /* === Baseline Toggle === */
+    .baseline-toggle {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+      padding: 11px 14px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--text-dim);
+      font-family: var(--font-body);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+    .baseline-toggle:hover {
+      border-color: var(--accent);
+      color: var(--text);
+    }
+    .baseline-toggle.active {
+      background: rgba(200, 149, 108, 0.08);
+      border-color: var(--accent);
+      color: var(--accent-bright);
+    }
+    .toggle-pip {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      border: 1.5px solid currentColor;
+      flex-shrink: 0;
+      transition: all 0.2s;
+    }
+    .baseline-toggle.active .toggle-pip {
+      background: var(--accent-bright);
+      border-color: var(--accent-bright);
+      box-shadow: 0 0 6px rgba(200, 149, 108, 0.6);
+    }
+
+    /* === Metric Delta === */
+    .metric-delta {
+      display: none;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 500;
+      margin-top: 4px;
+      line-height: 1;
+    }
+    .metric-delta.visible { display: block; }
+    .metric-delta.better { color: #5ab87a; }
+    .metric-delta.worse { color: var(--danger); }
+    .metric-delta.same { color: var(--text-muted); }
+
     /* === Chart === */
     .chart-wrap {
       flex: 1;
@@ -449,6 +505,11 @@
           </div>
         </div>
       </div>
+
+      <button class="baseline-toggle" id="baselineToggle">
+        <span class="toggle-pip"></span>
+        Lock Baseline
+      </button>
     </aside>
 
     <div class="dashboard">
@@ -456,18 +517,22 @@
         <div class="metric">
           <span class="metric-label">FIRE Number</span>
           <span class="metric-value" id="fireNumber">—</span>
+          <span class="metric-delta" id="fireNumberDelta"></span>
         </div>
         <div class="metric">
           <span class="metric-label">FIRE Age</span>
           <span class="metric-value" id="fireAge">—</span>
+          <span class="metric-delta" id="fireAgeDelta"></span>
         </div>
         <div class="metric">
           <span class="metric-label">Years to FIRE</span>
           <span class="metric-value" id="yearsToFire">—</span>
+          <span class="metric-delta" id="yearsToFireDelta"></span>
         </div>
         <div class="metric accent">
           <span class="metric-label">Savings Rate</span>
           <span class="metric-value" id="savingsRate">—</span>
+          <span class="metric-delta" id="savingsRateDelta"></span>
           <div class="savings-bar">
             <div class="savings-bar-fill" id="savingsBarFill"></div>
           </div>
@@ -495,6 +560,7 @@
 
       // --- State ---
       let results = {};
+      let baseline = null;
       let hoverAge = null;
 
       const COLORS = {
@@ -512,6 +578,8 @@
         tooltipBorder: '#3e3d36',
         tooltipText: '#e4ddd0',
         legendText: '#918a7e',
+        baselineLine: 'rgba(130, 125, 115, 0.45)',
+        baselineDash: [5, 4],
       };
 
       // --- Read Inputs ---
@@ -616,12 +684,58 @@
         $('savingsRate').textContent = rate + '%';
         $('savingsRate').className = 'metric-value' + (rate < 0 ? ' negative' : '');
         $('savingsBarFill').style.width = Math.max(0, Math.min(100, rate)) + '%';
+
+        updateDeltas(r);
+      }
+
+      function updateDeltas(r) {
+        const ids = ['fireNumberDelta', 'fireAgeDelta', 'yearsToFireDelta', 'savingsRateDelta'];
+        if (!baseline) {
+          ids.forEach(id => { const el = $(id); if (el) { el.className = 'metric-delta'; el.textContent = ''; } });
+          return;
+        }
+        const b = baseline.results;
+        setDelta('fireNumberDelta', r.fireNumber, b.fireNumber, false, v => fmtShort(v));
+        setDelta('fireAgeDelta', r.fireAge, b.fireAge, false, v => Math.round(v) + ' yrs');
+        setDelta('yearsToFireDelta', r.yearsToFire, b.yearsToFire, false, v => Math.round(v) + ' yrs');
+        setDelta('savingsRateDelta', r.savingsRate, b.savingsRate, true, v => Math.round(v) + '%');
+      }
+
+      function setDelta(elId, cur, base, higherBetter, fmt) {
+        const el = $(elId);
+        if (!el) return;
+        if (cur == null || base == null || !isFinite(cur) || !isFinite(base)) {
+          el.className = 'metric-delta'; el.textContent = ''; return;
+        }
+        const diff = cur - base;
+        if (Math.abs(diff) < 0.5) {
+          el.className = 'metric-delta visible same'; el.textContent = 'no change'; return;
+        }
+        const isBetter = higherBetter ? diff > 0 : diff < 0;
+        el.className = 'metric-delta visible ' + (isBetter ? 'better' : 'worse');
+        el.textContent = (diff > 0 ? '↑ ' : '↓ ') + fmt(Math.abs(diff));
       }
 
       // --- Range Slider Fill ---
       function updateSliderFill(el) {
         const pct = ((el.value - el.min) / (el.max - el.min)) * 100;
         el.style.background = `linear-gradient(to right, var(--accent) ${pct}%, var(--border) ${pct}%)`;
+      }
+
+      // --- Baseline ---
+      function toggleBaseline() {
+        const btn = $('baselineToggle');
+        if (baseline) {
+          baseline = null;
+          btn.classList.remove('active');
+          btn.innerHTML = '<span class="toggle-pip"></span> Lock Baseline';
+        } else {
+          baseline = { results: JSON.parse(JSON.stringify(results)) };
+          btn.classList.add('active');
+          btn.innerHTML = '<span class="toggle-pip"></span> Clear Baseline';
+        }
+        updateMetrics(readState());
+        drawChart();
       }
 
       // --- Chart Rendering ---
@@ -645,10 +759,13 @@
         if (!data || data.length < 2) return;
 
         const fireNumber = results.fireNumber;
+        const bData = baseline ? baseline.results.projection : null;
+        const bFireNum = baseline ? baseline.results.fireNumber : 0;
         const minAge = data[0].age;
         const maxAge = data[data.length - 1].age;
-        const maxPortfolio = Math.max(...data.map(d => d.portfolio), 0);
-        const yMax = Math.max(maxPortfolio, isFinite(fireNumber) ? fireNumber : 0) * 1.18;
+        let maxPortfolio = Math.max(...data.map(d => d.portfolio), 0);
+        if (bData) maxPortfolio = Math.max(maxPortfolio, ...bData.map(d => d.portfolio));
+        const yMax = Math.max(maxPortfolio, isFinite(fireNumber) ? fireNumber : 0, isFinite(bFireNum) ? bFireNum : 0) * 1.18;
         const yMin = Math.min(0, ...data.map(d => d.portfolio));
         const yRange = (yMax - yMin) || 1;
 
@@ -685,6 +802,35 @@
         for (let a = Math.ceil(minAge / ageStep) * ageStep; a <= maxAge; a += ageStep) {
           ctx.fillStyle = COLORS.axisText;
           ctx.fillText(a, xS(a), pad.top + plotH + 10);
+        }
+
+        // Baseline ghost line
+        if (bData && bData.length >= 2) {
+          ctx.beginPath();
+          let started = false;
+          for (let i = 0; i < bData.length; i++) {
+            const bAge = bData[i].age;
+            if (bAge < minAge || bAge > maxAge) continue;
+            const x = xS(bAge), y = yS(bData[i].portfolio);
+            !started ? (ctx.moveTo(x, y), started = true) : ctx.lineTo(x, y);
+          }
+          ctx.setLineDash(COLORS.baselineDash);
+          ctx.strokeStyle = COLORS.baselineLine;
+          ctx.lineWidth = 1.5;
+          ctx.lineJoin = 'round';
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          if (baseline.results.fireAge !== null && isFinite(bFireNum)) {
+            const bfx = xS(baseline.results.fireAge);
+            const bfy = yS(bFireNum);
+            if (bfx >= pad.left && bfx <= pad.left + plotW) {
+              ctx.beginPath();
+              ctx.arc(bfx, bfy, 4, 0, Math.PI * 2);
+              ctx.fillStyle = COLORS.baselineLine;
+              ctx.fill();
+            }
+          }
         }
 
         // Contributions area (lower layer)
@@ -798,12 +944,26 @@
         ctx.fillStyle = COLORS.legendText;
         ctx.fillText('Growth', lgx + 16, lgy + 25);
 
+        if (baseline) {
+          ctx.beginPath();
+          ctx.setLineDash(COLORS.baselineDash);
+          ctx.moveTo(lgx, lgy + 45);
+          ctx.lineTo(lgx + 10, lgy + 45);
+          ctx.strokeStyle = COLORS.baselineLine;
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = COLORS.legendText;
+          ctx.fillText('Baseline', lgx + 16, lgy + 45);
+        }
+
         // Hover tooltip
         if (hoverAge !== null) {
           const d = data.find(p => p.age === hoverAge);
           if (d) {
             const hx = xS(hoverAge);
             const hy = yS(d.portfolio);
+            const bHover = bData ? bData.find(p => p.age === hoverAge) : null;
 
             ctx.beginPath();
             ctx.moveTo(hx, pad.top);
@@ -811,6 +971,13 @@
             ctx.strokeStyle = COLORS.hoverLine;
             ctx.lineWidth = 1;
             ctx.stroke();
+
+            if (bHover) {
+              ctx.beginPath();
+              ctx.arc(hx, yS(bHover.portfolio), 3, 0, Math.PI * 2);
+              ctx.fillStyle = COLORS.baselineLine;
+              ctx.fill();
+            }
 
             ctx.beginPath();
             ctx.arc(hx, hy, 4, 0, Math.PI * 2);
@@ -820,15 +987,17 @@
             // Tooltip box
             const line1 = 'Age ' + hoverAge;
             const line2 = fmtFull(d.portfolio);
+            const line3 = bHover ? 'was ' + fmtFull(bHover.portfolio) : null;
             ctx.font = '500 12px "Manrope", sans-serif';
-            const tw = Math.max(ctx.measureText(line1).width, ctx.measureText(line2).width) + 20;
-            const th = 44;
+            let tw = Math.max(ctx.measureText(line1).width, ctx.measureText(line2).width);
+            if (line3) tw = Math.max(tw, ctx.measureText(line3).width);
+            tw += 20;
+            const th = line3 ? 60 : 44;
             let tx = hx - tw / 2;
             let ty = hy - th - 14;
             tx = Math.max(pad.left, Math.min(tx, pad.left + plotW - tw));
             ty = Math.max(pad.top, ty);
 
-            // Shadow
             ctx.fillStyle = 'rgba(0,0,0,0.25)';
             roundRect(ctx, tx + 2, ty + 2, tw, th, 6);
             ctx.fill();
@@ -847,6 +1016,11 @@
             ctx.fillStyle = COLORS.tooltipText;
             ctx.font = '600 13px "Azeret Mono", monospace';
             ctx.fillText(line2, tx + tw / 2, ty + 24);
+            if (line3) {
+              ctx.fillStyle = '#6a6560';
+              ctx.font = '500 11px "Manrope", sans-serif';
+              ctx.fillText(line3, tx + tw / 2, ty + 42);
+            }
           }
         }
       }
@@ -951,6 +1125,7 @@
       document.querySelectorAll('.panel input').forEach(el => {
         el.addEventListener('input', update);
       });
+      $('baselineToggle').addEventListener('click', toggleBaseline);
 
       // Resize handling
       const ro = new ResizeObserver(() => drawChart());
