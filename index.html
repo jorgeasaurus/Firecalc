@@ -169,6 +169,11 @@
       margin: 0;
     }
     input[type="number"] { -moz-appearance: textfield; }
+    .field-hint {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
 
     /* === Range Sliders === */
     .range-field .range-value {
@@ -407,6 +412,14 @@
               <input type="number" id="portfolio" value="50000" min="0" step="1000">
             </div>
           </div>
+          <div class="field">
+            <label for="extraContrib">Extra Annual Contributions</label>
+            <div class="input-box">
+              <span class="prefix">$</span>
+              <input type="number" id="extraContrib" value="0" min="0" step="500">
+            </div>
+            <span class="field-hint">Employer match, side income, etc.</span>
+          </div>
         </div>
       </div>
 
@@ -508,6 +521,7 @@
           income: Math.max(0, parseInt($('income').value) || 0),
           expenses: Math.max(0, parseInt($('expenses').value) || 0),
           portfolio: Math.max(0, parseInt($('portfolio').value) || 0),
+          extraContrib: Math.max(0, parseInt($('extraContrib').value) || 0),
           returnRate: parseFloat($('returnRate').value) || 7,
           inflationRate: parseFloat($('inflationRate').value) || 3,
           withdrawalRate: parseFloat($('withdrawalRate').value) || 4,
@@ -516,7 +530,8 @@
 
       // --- Calculator ---
       function calculate(s) {
-        const annualSavings = s.income - s.expenses;
+        const baseSavings = s.income - s.expenses;
+        const annualSavings = baseSavings + s.extraContrib;
         const savingsRate = s.income > 0 ? (annualSavings / s.income) * 100 : 0;
         const realReturn = (1 + s.returnRate / 100) / (1 + s.inflationRate / 100) - 1;
         const fireNumber = s.withdrawalRate > 0 ? s.expenses / (s.withdrawalRate / 100) : Infinity;
@@ -879,7 +894,7 @@
       // --- Hash State ---
       function saveHash(s) {
         const p = new URLSearchParams({
-          a: s.age, i: s.income, e: s.expenses, p: s.portfolio,
+          a: s.age, i: s.income, e: s.expenses, p: s.portfolio, x: s.extraContrib,
           r: s.returnRate, f: s.inflationRate, w: s.withdrawalRate,
         });
         history.replaceState(null, '', '#' + p.toString());
@@ -894,6 +909,7 @@
             income: parseInt(p.get('i')),
             expenses: parseInt(p.get('e')),
             portfolio: parseInt(p.get('p')),
+            extraContrib: parseInt(p.get('x')) || 0,
             returnRate: parseFloat(p.get('r')),
             inflationRate: parseFloat(p.get('f')),
             withdrawalRate: parseFloat(p.get('w')),
@@ -907,6 +923,7 @@
         if (s.income != null) $('income').value = s.income;
         if (s.expenses != null) $('expenses').value = s.expenses;
         if (s.portfolio != null) $('portfolio').value = s.portfolio;
+        if (s.extraContrib != null) $('extraContrib').value = s.extraContrib;
         if (s.returnRate) $('returnRate').value = s.returnRate;
         if (s.inflationRate != null) $('inflationRate').value = s.inflationRate;
         if (s.withdrawalRate) $('withdrawalRate').value = s.withdrawalRate;
